@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
+from traces.files import is_hidden_relative, proof_files, traceable_files
+
 OTS_MAGIC = b"\x00OpenTimestamps\x00\x00Proof\x00\xbf\x89\xe2\xe8\x84\xe8\x92\x94"
 OTS_VERSION = 0x01
 OTS_OP_SHA256 = 0x08
@@ -32,14 +34,18 @@ def parse_ots_sha256_digest(data: bytes) -> bytes:
 
 
 def check_directory(directory: Path) -> None:
-    """Vérifie textes/ : README, paires .md/.ots et digest SHA-256."""
+    """Vérifie un dossier racine : README, fichiers traçables et digest SHA-256."""
     directory = Path(directory)
     if not directory.exists():
         return
     if not directory.is_dir():
         raise CheckError(f"{directory} n'est pas un dossier.")
 
-    articles = sorted(path for path in directory.iterdir() if path.is_dir())
+    articles = sorted(
+        path
+        for path in directory.iterdir()
+        if path.is_dir() and not is_hidden_relative(path, directory)
+    )
     errors: list[str] = []
     for article in articles:
         errors.extend(_check_article(article))
@@ -54,22 +60,20 @@ def _check_article(article: Path) -> list[str]:
     if not readme.is_file():
         errors.append(f"README.md manquant dans {article.name}/")
 
-    markdown_files = sorted(
-        path
-        for path in article.rglob("*.md")
-        if path.is_file() and path.name != "README.md"
-    )
-    ots_files = sorted(path for path in article.rglob("*.ots") if path.is_file())
+    tracked = traceable_files(article)
+    ots_files = proof_files(article)
 
-    expected_ots = {Path(str(path) + ".ots") for path in markdown_files}
+    expected_ots = {Path(str(path) + ".ots") for path in tracked}
     actual_ots = set(ots_files)
 
-    for markdown in markdown_files:
-        ots_path = Path(str(markdown) + ".ots")
+    for tracked_file in tracked:
+        ots_path = Path(str(tracked_file) + ".ots")
         if not ots_path.is_file():
-            errors.append(f"Preuve manquante pour {markdown.relative_to(article).as_posix()}")
+            errors.append(
+                f"Preuve manquante pour {tracked_file.relative_to(article).as_posix()}"
+            )
             continue
-        errors.extend(_check_digest(markdown, ots_path, article))
+        errors.extend(_check_digest(tracked_file, ots_path, article))
 
     for ots_path in sorted(actual_ots - expected_ots):
         errors.append(f"Preuve orpheline : {ots_path.relative_to(article).as_posix()}")
@@ -77,15 +81,15 @@ def _check_article(article: Path) -> list[str]:
     return errors
 
 
-def _check_digest(markdown: Path, ots_path: Path, article: Path) -> list[str]:
-    relative_md = markdown.relative_to(article).as_posix()
+def _check_digest(tracked_file: Path, ots_path: Path, article: Path) -> list[str]:
+    relative_file = tracked_file.relative_to(article).as_posix()
     relative_ots = ots_path.relative_to(article).as_posix()
     try:
         digest = parse_ots_sha256_digest(ots_path.read_bytes())
     except CheckError as exc:
         return [f"{relative_ots} : {exc}"]
 
-    actual = hashlib.sha256(markdown.read_bytes()).digest()
+    actual = hashlib.sha256(tracked_file.read_bytes()).digest()
     if actual != digest:
-        return [f"Digest SHA-256 divergent pour {relative_md}"]
+        return [f"Digest SHA-256 divergent pour {relative_file}"]
     return []

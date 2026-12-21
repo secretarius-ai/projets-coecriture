@@ -167,6 +167,89 @@ def _run_cli(args: list[str], path_prefix: Path) -> subprocess.CompletedProcess[
     )
 
 
+def _write_project_with_resources(base: Path) -> Path:
+    project = base / "projet"
+    (project / "01-deepseek").mkdir(parents=True)
+    (project / "ressources").mkdir()
+    (project / "README.md").write_text("# Projet\n", encoding="utf-8")
+    (project / "01-deepseek" / "conversation.md").write_text("trace A\n", encoding="utf-8")
+    (project / "notes.txt").write_text("notes\n", encoding="utf-8")
+    (project / "table.csv").write_text("a,b\n1,2\n", encoding="utf-8")
+    (project / "meta.json").write_text('{"ok": true}\n', encoding="utf-8")
+    (project / "ressources" / "annexe.pdf").write_bytes(b"%PDF-1.4\xff\xfe binary")
+    (project / "ressources" / "schema.png").write_bytes(b"\x89PNG\r\n\x1a\n\x00\xff")
+    (project / "ressources" / "brut.bin").write_bytes(bytes(range(256)))
+    (project / ".secret").write_bytes(b"hidden-file")
+    hidden_dir = project / ".cache"
+    hidden_dir.mkdir()
+    (hidden_dir / "ignored.md").write_text("ne pas horodater\n", encoding="utf-8")
+    (project / "01-deepseek" / "conversation.md.ots").write_bytes(b"existing-proof")
+    return project
+
+
+def test_stamp_timestamps_all_project_files_except_readme_ots_and_hidden(
+    tmp_path: Path,
+) -> None:
+    project = _write_project_with_resources(tmp_path)
+
+    def handler(args: list[str]) -> subprocess.CompletedProcess[str]:
+        assert args[0] == "ots"
+        assert args[1] == "stamp"
+        target = Path(args[2])
+        assert target.name != "README.md"
+        assert not target.name.endswith(".ots")
+        assert not any(part.startswith(".") for part in target.relative_to(project).parts)
+        Path(str(target) + ".ots").write_bytes(b"proof")
+        return _ok()
+
+    runner = FakeRunner(handler)
+    stamp_directory(project, runner=runner)
+
+    stamped = sorted(Path(call[2]).relative_to(project).as_posix() for call in runner.calls)
+    assert stamped == [
+        "meta.json",
+        "notes.txt",
+        "ressources/annexe.pdf",
+        "ressources/brut.bin",
+        "ressources/schema.png",
+        "table.csv",
+    ]
+    assert (project / "notes.txt.ots").is_file()
+    assert (project / "table.csv.ots").is_file()
+    assert (project / "meta.json.ots").is_file()
+    assert (project / "ressources" / "annexe.pdf.ots").is_file()
+    assert (project / "ressources" / "schema.png.ots").is_file()
+    assert (project / "ressources" / "brut.bin.ots").is_file()
+    assert (project / "01-deepseek" / "conversation.md.ots").read_bytes() == b"existing-proof"
+    assert not (project / "README.md.ots").exists()
+    assert not (project / ".secret.ots").exists()
+    assert not (project / ".cache" / "ignored.md.ots").exists()
+
+
+def test_stamp_binary_resource_is_idempotent_when_ots_exists(tmp_path: Path) -> None:
+    project = _write_project_with_resources(tmp_path)
+    existing = project / "ressources" / "annexe.pdf.ots"
+    existing.write_bytes(b"original-binary-proof")
+    for relative in (
+        "01-deepseek/conversation.md",
+        "notes.txt",
+        "table.csv",
+        "meta.json",
+        "ressources/schema.png",
+        "ressources/brut.bin",
+    ):
+        Path(str(project / relative) + ".ots").write_bytes(b"other-proof")
+
+    def handler(args: list[str]) -> subprocess.CompletedProcess[str]:
+        raise AssertionError(f"ots ne doit pas être rappelé : {args}")
+
+    runner = FakeRunner(handler)
+    stamp_directory(project, runner=runner)
+
+    assert runner.calls == []
+    assert existing.read_bytes() == b"original-binary-proof"
+
+
 def test_cli_stamp_returns_nonzero_on_ots_error(tmp_path: Path) -> None:
     article = _write_trace_tree(tmp_path)
     existing = article / "01-deepseek" / "conversation.md.ots"
