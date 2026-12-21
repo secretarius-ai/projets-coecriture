@@ -7,6 +7,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from traces.ots import OtsError, stamp_directory, upgrade_directory
 from traces.prepare import PrepareError, prepare_traces
 
 
@@ -56,6 +57,31 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"Erreur prepare : {exc}", file=sys.stderr)
             return 1
         return 0
+
+    if args.command == "stamp":
+        try:
+            stamp_directory(Path(args.directory))
+        except OtsError as exc:
+            print(f"Erreur stamp : {exc}", file=sys.stderr)
+            return 1
+        return 0
+
+    if args.command == "upgrade":
+        try:
+            report = upgrade_directory(Path(args.directory))
+        except OtsError as exc:
+            print(f"Erreur upgrade : {exc}", file=sys.stderr)
+            return 1
+        print(
+            "upgraded={upgraded} already_complete={already_complete} "
+            "pending={pending} errors={errors}".format(
+                upgraded=len(report["upgraded"]),
+                already_complete=len(report["already_complete"]),
+                pending=len(report["pending"]),
+                errors=len(report["errors"]),
+            )
+        )
+        return 1 if report["errors"] else 0
 
     return 0
 
