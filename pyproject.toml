@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "traces"
+version = "0.1.0"
+description = "Outil de préparation, d'horodatage et de contrôle des traces de coécriture."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "opentimestamps-client",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+]
+
+[tool.setuptools.packages.find]
+where = ["tools"]
+
+[tool.pytest.ini_options]
+pythonpath = ["tools"]
+testpaths = ["tests"]
