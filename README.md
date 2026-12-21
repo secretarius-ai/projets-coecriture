@@ -1,13 +1,17 @@
-# traces-coecriture
+# projets-coecriture
 
-Ce dépôt applique une démarche d'« écriture à source ouverte » : chaque texte publié est accompagné de ses traces de coécriture, expurgées des seuls passages que l'auteur a explicitement validés comme coupes, puis horodatées.
+Ce dépôt applique une démarche d'« écriture à source ouverte » : chaque projet publié est accompagné de ses traces de coécriture, expurgées des seuls passages que l'auteur a explicitement validés comme coupes, puis horodatées. Les ressources binaires et le fichier résultant du même projet sont regroupés avec ces traces.
 
-## Structure d'un texte
+## Structure d'un projet
 
-Chaque texte publié occupe un dossier `textes/<slug>/` :
+Chaque projet publié occupe un dossier `<slug>/` directement à la racine du dépôt, avec le nom fourni par Scriptor :
 
-- un `README.md` propre au texte (présentation, licence, ordre de lecture, journal des coupes) ;
-- un sous-dossier par source, dans l'ordre de lecture, contenant le fichier Markdown expurgé et sa preuve OpenTimestamps (`.md.ots`).
+- un `README.md` propre au projet (présentation, licence, ordre de lecture, ressources, fichier résultant, journal des coupes) ;
+- un sous-dossier par source, dans l'ordre de lecture, contenant le fichier Markdown expurgé et sa preuve OpenTimestamps (`.md.ots`) ;
+- les ressources éventuelles (PDF, PNG, CSV, JSON, fichiers binaires, etc.), copiées octet par octet et horodatées comme les traces ;
+- le fichier résultant du projet, également horodaté.
+
+Les dossiers techniques à la racine (`tools/`, `tests/`, environnements virtuels, caches et métadonnées de construction) ne sont pas des projets publiés.
 
 ## Licence des traces
 
@@ -22,6 +26,12 @@ Pour contrôler une preuve OpenTimestamps :
 ots verify <fichier>.ots
 ```
 
-## Textes publiés
+Le contrôle d'intégrité du dépôt s'exécute ainsi :
 
-Aucun texte n'est publié pour l'instant.
+```bash
+python -m traces check .
+```
+
+## Projets publiés
+
+Aucun projet n'est publié pour l'instant.

@@ -19,12 +19,10 @@ jobs:
           python-version: "3.12"
       - name: Install package
         run: pip install -e .
-      - name: Ensure textes directory exists
-        run: mkdir -p textes
       - name: Upgrade OpenTimestamps proofs
-        run: python -m traces upgrade textes
+        run: python -m traces upgrade .
       - name: Check trace integrity
-        run: python -m traces check textes
+        run: python -m traces check .
       - name: Open or update pull request
         env:
           GH_TOKEN: ${{ github.token }}

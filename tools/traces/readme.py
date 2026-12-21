@@ -3,10 +3,20 @@
 from __future__ import annotations
 
 
+def _entry_label(entry: dict) -> str:
+    dossier = entry.get("dossier", "")
+    fichier = entry.get("fichier", "")
+    if dossier and fichier:
+        return f"{dossier}/{fichier}"
+    return str(fichier or dossier)
+
+
 def render_article_readme(
     metadata: dict,
     sources: list[dict],
     applied_cuts: list[dict],
+    ressources: list[dict] | None = None,
+    resultat: dict | None = None,
 ) -> str:
     """Produit le README Markdown d'un texte à partir de ses métadonnées."""
     statut = metadata.get("statut")
@@ -27,6 +37,7 @@ def render_article_readme(
     titre = metadata.get("titre", "")
     date = metadata.get("date", "")
     presentation = metadata.get("presentation", "")
+    ressources = list(ressources or [])
 
     lines = [
         f"# {titre}",
@@ -46,11 +57,35 @@ def render_article_readme(
     ]
 
     for index, source in enumerate(sources, start=1):
-        dossier = source.get("dossier", "")
-        fichier = source.get("fichier", "")
         date_export = source.get("date_export", "")
-        label = f"{dossier}/{fichier}" if fichier else str(dossier)
+        label = _entry_label(source)
         lines.append(f"{index}. `{label}` — export du {date_export}")
+
+    if ressources:
+        lines.extend(
+            [
+                "",
+                "## Ressources",
+                "",
+            ]
+        )
+        for ressource in ressources:
+            lines.append(f"- `{_entry_label(ressource)}`")
+
+    if resultat:
+        lines.extend(
+            [
+                "",
+                "## Fichier résultant",
+                "",
+                f"- `{_entry_label(resultat)}`",
+            ]
+        )
+
+    verify_targets = [_entry_label(source) for source in sources]
+    verify_targets.extend(_entry_label(ressource) for ressource in ressources)
+    if resultat:
+        verify_targets.append(_entry_label(resultat))
 
     lines.extend(
         [
@@ -60,7 +95,15 @@ def render_article_readme(
             "Pour contrôler une preuve OpenTimestamps :",
             "",
             "```bash",
-            "ots verify <fichier>.ots",
+        ]
+    )
+    if verify_targets:
+        for label in verify_targets:
+            lines.append(f"ots verify {label}.ots")
+    else:
+        lines.append("ots verify <fichier>.ots")
+    lines.extend(
+        [
             "```",
             "",
             "## Journal des coupes",
