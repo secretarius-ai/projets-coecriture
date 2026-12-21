@@ -5,6 +5,9 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Sequence
+from pathlib import Path
+
+from traces.prepare import PrepareError, prepare_traces
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -44,7 +47,16 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
-    parser.parse_args(argv)
+    args = parser.parse_args(argv)
+
+    if args.command == "prepare":
+        try:
+            prepare_traces(Path(args.manifest), Path(args.out))
+        except PrepareError as exc:
+            print(f"Erreur prepare : {exc}", file=sys.stderr)
+            return 1
+        return 0
+
     return 0
 
 
