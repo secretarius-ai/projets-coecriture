@@ -30,7 +30,7 @@ def build_parser() -> argparse.ArgumentParser:
         "stamp",
         help="Horodater les fichiers de traces Markdown avec OpenTimestamps.",
     )
-    stamp.add_argument("directory", help="Dossier de traces à estampiller.")
+    stamp.add_argument("directory", help="Dossier de projet à estampiller.")
 
     upgrade = subparsers.add_parser(
         "upgrade",
@@ -42,7 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
         "check",
         help="Contrôler hors ligne l'intégrité des traces et des preuves.",
     )
-    check.add_argument("directory", help="Dossier textes/ à contrôler.")
+    check.add_argument("directory", help="Dossier projets-coecriture/ à contrôler.")
 
     return parser
 
