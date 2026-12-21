@@ -96,3 +96,50 @@ def test_empty_cut_log_states_no_declared_cuts() -> None:
     readme = render_article_readme(METADATA_LIBRE, SOURCES, [])
 
     assert "Aucune coupe déclarée" in readme
+
+
+RESSOURCES = [
+    {
+        "dossier": "ressources",
+        "fichier": "annexe.pdf",
+    },
+    {
+        "dossier": "ressources",
+        "fichier": "schema.png",
+    },
+]
+
+RESULTAT = {
+    "dossier": "resultat",
+    "fichier": "texte.md",
+}
+
+
+def test_readme_without_resources_keeps_legacy_signature() -> None:
+    readme = render_article_readme(METADATA_LIBRE, SOURCES, CUTS)
+
+    assert "01-deepseek/conversation.md" in readme
+    assert "ots verify" in readme
+    assert "Aucune coupe" not in readme
+
+
+def test_readme_lists_traces_resources_result_and_verify_commands() -> None:
+    readme = render_article_readme(
+        METADATA_LIBRE,
+        SOURCES,
+        CUTS,
+        ressources=RESSOURCES,
+        resultat=RESULTAT,
+    )
+
+    assert "01-deepseek/conversation.md" in readme
+    assert "02-scriptor/session.md" in readme
+    assert "ressources/annexe.pdf" in readme
+    assert "ressources/schema.png" in readme
+    assert "resultat/texte.md" in readme
+    assert "ots verify 01-deepseek/conversation.md.ots" in readme
+    assert "ots verify 02-scriptor/session.md.ots" in readme
+    assert "ots verify ressources/annexe.pdf.ots" in readme
+    assert "ots verify ressources/schema.png.ots" in readme
+    assert "ots verify resultat/texte.md.ots" in readme
+    assert "donnée personnelle" in readme
