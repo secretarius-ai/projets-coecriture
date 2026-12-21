@@ -7,6 +7,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from traces.check import CheckError, check_directory
 from traces.ots import OtsError, stamp_directory, upgrade_directory
 from traces.prepare import PrepareError, prepare_traces
 
@@ -82,6 +83,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
         return 1 if report["errors"] else 0
+
+    if args.command == "check":
+        try:
+            check_directory(Path(args.directory))
+        except CheckError as exc:
+            print(f"Erreur check : {exc}", file=sys.stderr)
+            return 1
+        return 0
 
     return 0
 
