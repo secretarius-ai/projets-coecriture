@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-from traces.files import is_hidden_relative, proof_files, traceable_files
+from traces.files import project_directories, proof_files, traceable_files
 
 OTS_MAGIC = b"\x00OpenTimestamps\x00\x00Proof\x00\xbf\x89\xe2\xe8\x84\xe8\x92\x94"
 OTS_VERSION = 0x01
@@ -41,11 +41,7 @@ def check_directory(directory: Path) -> None:
     if not directory.is_dir():
         raise CheckError(f"{directory} n'est pas un dossier.")
 
-    articles = sorted(
-        path
-        for path in directory.iterdir()
-        if path.is_dir() and not is_hidden_relative(path, directory)
-    )
+    articles = project_directories(directory)
     errors: list[str] = []
     for article in articles:
         errors.extend(_check_article(article))

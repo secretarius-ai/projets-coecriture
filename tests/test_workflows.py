@@ -14,7 +14,8 @@ def test_ci_workflow_runs_pytest_and_trace_check() -> None:
     content = ci.read_text(encoding="utf-8")
 
     assert "pytest" in content
-    assert "python -m traces check projets-coecriture" in content
+    assert "python -m traces check ." in content
+    assert "python -m traces check projets-coecriture" not in content
     assert "python -m traces check textes" not in content
     assert "3.12" in content
     assert "pip install -e .[dev]" in content
@@ -27,10 +28,13 @@ def test_ots_upgrade_workflow_schedules_upgrade_and_opens_pull_request() -> None
 
     assert "schedule:" in content
     assert "workflow_dispatch:" in content
-    assert "python -m traces upgrade projets-coecriture" in content
-    assert "python -m traces check projets-coecriture" in content
+    assert "python -m traces upgrade ." in content
+    assert "python -m traces check ." in content
+    assert "python -m traces upgrade projets-coecriture" not in content
+    assert "python -m traces check projets-coecriture" not in content
     assert "python -m traces upgrade textes" not in content
     assert "python -m traces check textes" not in content
+    assert "mkdir -p projets-coecriture" not in content
     assert "pull request" in content.lower() or "gh pr" in content or "pull-request" in content
     assert "git push origin main" not in content
     assert "git push origin HEAD:main" not in content

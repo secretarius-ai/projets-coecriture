@@ -250,6 +250,47 @@ def test_stamp_binary_resource_is_idempotent_when_ots_exists(tmp_path: Path) -> 
     assert existing.read_bytes() == b"original-binary-proof"
 
 
+def test_upgrade_on_repo_root_ignores_infrastructure_directories(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    project = root / "nee-pour-compter"
+    source = project / "01-deepseek"
+    source.mkdir(parents=True)
+    (project / "README.md").write_text("# Projet\n", encoding="utf-8")
+    project_ots = source / "conversation.md.ots"
+    project_ots.write_bytes(b"project-proof")
+
+    ignored_ots: list[Path] = []
+    for name in (
+        "tools",
+        "tests",
+        "__pycache__",
+        "build",
+        "dist",
+        "venv",
+        "traces.egg-info",
+        ".github",
+    ):
+        directory = root / name
+        directory.mkdir()
+        ots_path = directory / "ignored.md.ots"
+        ots_path.write_bytes(b"infra-proof")
+        ignored_ots.append(ots_path)
+
+    def handler(args: list[str]) -> subprocess.CompletedProcess[str]:
+        target = Path(args[2])
+        assert target == project_ots
+        return _ok("Timestamp already complete")
+
+    runner = FakeRunner(handler)
+    report = upgrade_directory(root, runner=runner)
+
+    assert [Path(call[2]) for call in runner.calls] == [project_ots]
+    assert report["already_complete"] == ["nee-pour-compter/01-deepseek/conversation.md.ots"]
+    assert report["errors"] == []
+    for ots_path in ignored_ots:
+        assert ots_path.read_bytes() == b"infra-proof"
+
+
 def test_cli_stamp_returns_nonzero_on_ots_error(tmp_path: Path) -> None:
     article = _write_trace_tree(tmp_path)
     existing = article / "01-deepseek" / "conversation.md.ots"

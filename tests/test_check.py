@@ -170,3 +170,50 @@ def test_readme_ots_and_hidden_files_are_ignored(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stderr
     assert not (article / "README.md.ots").exists()
 
+
+INFRASTRUCTURE_DIRS = (
+    "tools",
+    "tests",
+    "__pycache__",
+    "build",
+    "dist",
+    "venv",
+    "traces.egg-info",
+    ".github",
+    ".git",
+)
+
+
+def _write_infrastructure_dirs(root: Path) -> None:
+    for name in INFRASTRUCTURE_DIRS:
+        directory = root / name
+        directory.mkdir()
+        (directory / "README.md").write_text(f"# {name}\n", encoding="utf-8")
+        (directory / "ignored.py").write_text("print('infra')\n", encoding="utf-8")
+
+
+def test_check_on_repo_root_ignores_infrastructure_and_validates_slug_projects(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    _write_infrastructure_dirs(root)
+    _write_valid_article(root)
+
+    result = _run_check(root)
+
+    assert result.returncode == 0, result.stderr
+
+
+def test_check_on_repo_root_fails_when_slug_project_is_incomplete(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    _write_infrastructure_dirs(root)
+    article = _write_valid_article(root)
+    (article / "01-deepseek" / "conversation.md.ots").unlink()
+
+    result = _run_check(root)
+
+    assert result.returncode != 0
+    assert "nee-pour-compter" in result.stderr or "conversation.md" in result.stderr
+

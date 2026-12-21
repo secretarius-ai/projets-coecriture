@@ -6,7 +6,7 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-from traces.files import traceable_files
+from traces.files import is_infrastructure_relative, traceable_files
 
 Runner = Callable[[list[str]], subprocess.CompletedProcess[str]]
 
@@ -58,6 +58,8 @@ def upgrade_directory(directory: Path, runner: Runner | None = None) -> dict[str
 
     run = runner or default_runner
     for ots_path in sorted(directory.rglob("*.ots")):
+        if is_infrastructure_relative(ots_path, directory):
+            continue
         relative = ots_path.relative_to(directory).as_posix()
         result = run(["ots", "upgrade", str(ots_path)])
         output = f"{result.stdout or ''}\n{result.stderr or ''}".lower()

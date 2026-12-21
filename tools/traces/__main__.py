@@ -42,7 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
         "check",
         help="Contrôler hors ligne l'intégrité des traces et des preuves.",
     )
-    check.add_argument("directory", help="Dossier projets-coecriture/ à contrôler.")
+    check.add_argument("directory", help="Racine du dépôt (.) ou dossier à contrôler.")
 
     return parser
 

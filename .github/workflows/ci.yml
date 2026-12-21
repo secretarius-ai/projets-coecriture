@@ -17,4 +17,4 @@ jobs:
       - name: Run tests
         run: pytest
       - name: Check trace integrity
-        run: python -m traces check projets-coecriture
+        run: python -m traces check .
