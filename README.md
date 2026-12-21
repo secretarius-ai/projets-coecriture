@@ -34,4 +34,4 @@ python -m traces check .
 
 ## Projets publiés
 
-Aucun projet n'est publié pour l'instant.
+- [La trace remplace l'origine](la-trace-remplace-lorigine/README.md) — 2026-12-15 (statut : libre, traces sous CC BY 4.0)
