@@ -1,0 +1,187 @@
+"""Tests des commandes stamp et upgrade, sans accès réseau."""
+
+from __future__ import annotations
+
+import os
+import stat
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from traces.ots import OtsError, stamp_directory, upgrade_directory
+
+ROOT = Path(__file__).resolve().parents[1]
+TOOLS = ROOT / "tools"
+
+
+class FakeRunner:
+    def __init__(self, handler):
+        self.handler = handler
+        self.calls: list[list[str]] = []
+
+    def __call__(self, args: list[str]) -> subprocess.CompletedProcess[str]:
+        self.calls.append(list(args))
+        return self.handler(args)
+
+
+def _ok(stdout: str = "") -> subprocess.CompletedProcess[str]:
+    return subprocess.CompletedProcess(args=[], returncode=0, stdout=stdout, stderr="")
+
+
+def _fail(stderr: str = "calendar unavailable") -> subprocess.CompletedProcess[str]:
+    return subprocess.CompletedProcess(args=[], returncode=1, stdout="", stderr=stderr)
+
+
+def _write_trace_tree(base: Path) -> Path:
+    article = base / "article"
+    (article / "01-deepseek").mkdir(parents=True)
+    (article / "02-scriptor").mkdir()
+    (article / "README.md").write_text("# Article\n", encoding="utf-8")
+    (article / "01-deepseek" / "conversation.md").write_text("trace A\n", encoding="utf-8")
+    (article / "02-scriptor" / "session.md").write_text("trace B\n", encoding="utf-8")
+    return article
+
+
+def test_stamp_timestamps_trace_markdown_but_not_readme(tmp_path: Path) -> None:
+    article = _write_trace_tree(tmp_path)
+
+    def handler(args: list[str]) -> subprocess.CompletedProcess[str]:
+        assert args[0] == "ots"
+        assert args[1] == "stamp"
+        target = Path(args[2])
+        assert target.name != "README.md"
+        Path(str(target) + ".ots").write_bytes(b"proof")
+        return _ok()
+
+    runner = FakeRunner(handler)
+    stamp_directory(article, runner=runner)
+
+    stamped = sorted(Path(call[2]).name for call in runner.calls)
+    assert stamped == ["conversation.md", "session.md"]
+    assert (article / "01-deepseek" / "conversation.md.ots").is_file()
+    assert (article / "02-scriptor" / "session.md.ots").is_file()
+    assert not (article / "README.md.ots").exists()
+
+
+def test_stamp_is_idempotent_when_ots_already_exists(tmp_path: Path) -> None:
+    article = _write_trace_tree(tmp_path)
+    existing = article / "01-deepseek" / "conversation.md.ots"
+    existing.write_bytes(b"original-proof")
+    (article / "02-scriptor" / "session.md.ots").write_bytes(b"other-proof")
+
+    def handler(args: list[str]) -> subprocess.CompletedProcess[str]:
+        raise AssertionError(f"ots ne doit pas être rappelé : {args}")
+
+    runner = FakeRunner(handler)
+    stamp_directory(article, runner=runner)
+
+    assert runner.calls == []
+    assert existing.read_bytes() == b"original-proof"
+
+
+def test_stamp_error_raises_and_does_not_overwrite_existing_ots(tmp_path: Path) -> None:
+    article = _write_trace_tree(tmp_path)
+    existing = article / "01-deepseek" / "conversation.md.ots"
+    existing.write_bytes(b"keep-me")
+
+    def handler(args: list[str]) -> subprocess.CompletedProcess[str]:
+        target = Path(args[2])
+        if target.name == "session.md":
+            return _fail("calendar server unavailable")
+        Path(str(target) + ".ots").write_bytes(b"new-proof")
+        return _ok()
+
+    runner = FakeRunner(handler)
+    with pytest.raises(OtsError, match="calendar server unavailable"):
+        stamp_directory(article, runner=runner)
+
+    assert existing.read_bytes() == b"keep-me"
+
+
+def test_upgrade_returns_structured_report(tmp_path: Path) -> None:
+    article = _write_trace_tree(tmp_path)
+    pending = article / "01-deepseek" / "conversation.md.ots"
+    complete = article / "02-scriptor" / "session.md.ots"
+    pending.write_bytes(b"pending-proof")
+    complete.write_bytes(b"complete-proof")
+
+    def handler(args: list[str]) -> subprocess.CompletedProcess[str]:
+        assert args[0] == "ots"
+        assert args[1] == "upgrade"
+        target = Path(args[2])
+        if target.name == "conversation.md.ots":
+            target.write_bytes(b"upgraded-proof")
+            return _ok("Success! Timestamp complete")
+        return _ok("Timestamp already complete")
+
+    runner = FakeRunner(handler)
+    report = upgrade_directory(article, runner=runner)
+
+    assert report["upgraded"] == ["01-deepseek/conversation.md.ots"]
+    assert report["already_complete"] == ["02-scriptor/session.md.ots"]
+    assert report["pending"] == []
+    assert report["errors"] == []
+    assert pending.read_bytes() == b"upgraded-proof"
+
+
+def test_upgrade_classifies_pending_and_errors(tmp_path: Path) -> None:
+    article = _write_trace_tree(tmp_path)
+    (article / "01-deepseek" / "conversation.md.ots").write_bytes(b"pending")
+    (article / "02-scriptor" / "session.md.ots").write_bytes(b"broken")
+
+    def handler(args: list[str]) -> subprocess.CompletedProcess[str]:
+        target = Path(args[2])
+        if target.name == "conversation.md.ots":
+            return _ok("Pending confirmation in Bitcoin blockchain")
+        return _fail("upgrade failed")
+
+    report = upgrade_directory(article, runner=FakeRunner(handler))
+
+    assert report["pending"] == ["01-deepseek/conversation.md.ots"]
+    assert report["errors"] == ["02-scriptor/session.md.ots"]
+    assert report["upgraded"] == []
+    assert report["already_complete"] == []
+
+
+def _install_fake_ots(bin_dir: Path, script: str) -> None:
+    bin_dir.mkdir()
+    ots = bin_dir / "ots"
+    ots.write_text(script, encoding="utf-8")
+    ots.chmod(ots.stat().st_mode | stat.S_IEXEC)
+
+
+def _run_cli(args: list[str], path_prefix: Path) -> subprocess.CompletedProcess[str]:
+    env = os.environ.copy()
+    existing = env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = str(TOOLS) if not existing else f"{TOOLS}{os.pathsep}{existing}"
+    env["PATH"] = f"{path_prefix}{os.pathsep}{env.get('PATH', '')}"
+    return subprocess.run(
+        [sys.executable, "-m", "traces", *args],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_cli_stamp_returns_nonzero_on_ots_error(tmp_path: Path) -> None:
+    article = _write_trace_tree(tmp_path)
+    existing = article / "01-deepseek" / "conversation.md.ots"
+    existing.write_bytes(b"keep-me")
+    fake_bin = tmp_path / "bin"
+    _install_fake_ots(
+        fake_bin,
+        "#!/usr/bin/env python3\n"
+        "import sys\n"
+        "sys.stderr.write('calendar server unavailable\\n')\n"
+        "sys.exit(1)\n",
+    )
+
+    result = _run_cli(["stamp", str(article)], fake_bin)
+
+    assert result.returncode != 0
+    assert existing.read_bytes() == b"keep-me"
+    assert not (article / "02-scriptor" / "session.md.ots").exists()
