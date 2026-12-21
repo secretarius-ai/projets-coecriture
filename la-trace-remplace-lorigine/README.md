@@ -4,7 +4,7 @@ Date : 2026-12-15
 
 ## Présentation
 
-Premier article : « La trace remplace l'origine. Pour une écriture à source ouverte ». Il est publié avec ses traces : la discussion de Christian Mauceri avec DeepSeek (14 décembre 2026), la co-écriture avec Scriptor (porte des idées, porte des références, trois versions et échanges des 14 et 15 décembre 2026) et les deux relectures critiques de Claude Opus 5.5 (15 décembre 2026).
+Premier article : « La trace remplace l'origine. Pour une écriture à source ouverte ». Il est publié avec ses traces : la discussion de Christian Mauceri avec DeepSeek (14 décembre 2026), la co-écriture avec Scriptor (porte des idées, porte des références, trois versions et échanges des 14 et 15 décembre 2026), les deux relectures critiques de Claude Opus 5.5 (15 décembre 2026), ainsi que la traduction anglaise, son carnet signé et ses notes de traduction (21 décembre 2026).
 
 ## Licence
 
@@ -25,6 +25,9 @@ Les traces de ce texte sont publiées sous licence CC BY 4.0.
 
 - `ressources/verification-deepseek-2026-12-14.md`
 - `04-texte-final/carnet.md`
+- `05-traduction-en/the-trace-replaces-the-origin-2026-12-21.md`
+- `05-traduction-en/carnet-en-2026-12-21.md`
+- `05-traduction-en/notes-traduction-2026-12-21.md`
 
 ## Fichier résultant
 
@@ -45,6 +48,9 @@ ots verify 02-scriptor/redaction-profession-de-foi-v3-2026-12-15.md.ots
 ots verify 03-relecture-claude/critiques-claude-opus-5-5.md.ots
 ots verify ressources/verification-deepseek-2026-12-14.md.ots
 ots verify 04-texte-final/carnet.md.ots
+ots verify 05-traduction-en/the-trace-replaces-the-origin-2026-12-21.md.ots
+ots verify 05-traduction-en/carnet-en-2026-12-21.md.ots
+ots verify 05-traduction-en/notes-traduction-2026-12-21.md.ots
 ots verify 04-texte-final/la-trace-remplace-lorigine.md.ots
 ```
 
