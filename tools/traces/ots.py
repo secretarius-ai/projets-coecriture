@@ -61,7 +61,15 @@ def upgrade_directory(directory: Path, runner: Runner | None = None) -> dict[str
         if is_infrastructure_relative(ots_path, directory):
             continue
         relative = ots_path.relative_to(directory).as_posix()
+        bak_path = Path(str(ots_path) + ".bak")
+        bak_existed = bak_path.exists()
         result = run(["ots", "upgrade", str(ots_path)])
+        if (
+            not bak_existed
+            and bak_path.is_file()
+            and ots_path.is_file()
+        ):
+            bak_path.unlink()
         output = f"{result.stdout or ''}\n{result.stderr or ''}".lower()
         if result.returncode != 0:
             report["errors"].append(relative)
