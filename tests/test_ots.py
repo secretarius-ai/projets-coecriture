@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import stat
 import subprocess
@@ -10,7 +11,17 @@ from pathlib import Path
 
 import pytest
 
+from traces.check import check_directory
 from traces.ots import OtsError, stamp_directory, upgrade_directory
+
+OTS_MAGIC = b"\x00OpenTimestamps\x00\x00Proof\x00\xbf\x89\xe2\xe8\x84\xe8\x92\x94"
+OTS_VERSION = b"\x01"
+OTS_OP_SHA256 = b"\x08"
+
+
+def _build_ots(payload: bytes) -> bytes:
+    digest = hashlib.sha256(payload).digest()
+    return OTS_MAGIC + OTS_VERSION + OTS_OP_SHA256 + digest
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "tools"
@@ -124,6 +135,57 @@ def test_upgrade_returns_structured_report(tmp_path: Path) -> None:
     assert report["pending"] == []
     assert report["errors"] == []
     assert pending.read_bytes() == b"upgraded-proof"
+
+
+def test_upgrade_removes_ots_bak_created_by_ots_upgrade_and_check_passes(
+    tmp_path: Path,
+) -> None:
+    """Régression : ots upgrade crée <fichier>.ots.bak, ce qui faisait échouer check."""
+    root = tmp_path / "repo"
+    article = root / "article"
+    source = article / "01-deepseek"
+    source.mkdir(parents=True)
+    (article / "README.md").write_text("# Article\n", encoding="utf-8")
+    payload = b"trace A\n"
+    (source / "conversation.md").write_bytes(payload)
+    ots_path = source / "conversation.md.ots"
+    original_proof = _build_ots(payload)
+    ots_path.write_bytes(original_proof)
+
+    def handler(args: list[str]) -> subprocess.CompletedProcess[str]:
+        assert args[0] == "ots"
+        assert args[1] == "upgrade"
+        target = Path(args[-1])
+        bak_path = Path(str(target) + ".bak")
+        bak_path.write_bytes(target.read_bytes())
+        target.write_bytes(original_proof)
+        return _ok("Success! Timestamp complete")
+
+    upgrade_directory(root, runner=FakeRunner(handler))
+
+    leftover_baks = sorted(path.relative_to(root).as_posix() for path in root.rglob("*.ots.bak"))
+    assert leftover_baks == []
+    check_directory(root)
+
+
+def test_upgrade_does_not_delete_preexisting_ots_bak(tmp_path: Path) -> None:
+    article = _write_trace_tree(tmp_path)
+    ots_path = article / "01-deepseek" / "conversation.md.ots"
+    ots_path.write_bytes(b"pending-proof")
+    (article / "02-scriptor" / "session.md.ots").write_bytes(b"complete-proof")
+    preexisting_bak = Path(str(ots_path) + ".bak")
+    preexisting_bak.write_bytes(b"keep-this-backup")
+
+    def handler(args: list[str]) -> subprocess.CompletedProcess[str]:
+        target = Path(args[-1])
+        if target == ots_path:
+            return _fail("Could not backup timestamp: already exists")
+        return _ok("Timestamp already complete")
+
+    report = upgrade_directory(article, runner=FakeRunner(handler))
+
+    assert preexisting_bak.read_bytes() == b"keep-this-backup"
+    assert report["errors"] == ["01-deepseek/conversation.md.ots"]
 
 
 def test_upgrade_classifies_pending_and_errors(tmp_path: Path) -> None:
